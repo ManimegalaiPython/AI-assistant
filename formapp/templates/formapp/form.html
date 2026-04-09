@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Form Assistant</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root {
+      --ink: #0d0d0d;
+      --paper: #f5f2ec;
+      --accent: #e85d2f;
+      --accent2: #2563eb;
+      --muted: #6b7280;
+      --border: #d1cdc4;
+      --success: #16a34a;
+      --card-bg: #ffffff;
+      --ai-bg: #fffbf0;
+      --ai-border: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* ── Header ── */
+    .site-header {
+      background: var(--ink);
+      color: #fff;
+      padding: 18px 0;
+      border-bottom: 3px solid var(--accent);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .site-header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .site-header .badge-ai {
+      background: var(--accent);
+      color: #fff;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      padding: 3px 8px;
+      border-radius: 3px;
+      letter-spacing: 0.08em;
+      vertical-align: middle;
+    }
+
+    /* ── Progress Bar ── */
+    .progress-wrap {
+      background: #e5e7eb;
+      height: 5px;
+      border-radius: 0;
+    }
+    .progress-fill {
+      height: 5px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width 0.5s ease;
+      border-radius: 0;
+    }
+
+    /* ── Main Card ── */
+    .form-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+    }
+
+    .form-section-title {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Form Fields ── */
+    .form-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .form-label .req { color: var(--accent); margin-left: 2px; }
+
+    .form-control, .form-select {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-family: 'Sora', sans-serif;
+      background: #fafafa;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+      background: #fff;
+      outline: none;
+    }
+    .form-control.is-valid { border-color: var(--success) !important; background: #f0fdf4; }
+    .form-control.is-invalid { border-color: var(--accent) !important; background: #fff5f5; }
+    textarea.form-control { resize: vertical; min-height: 100px; }
+
+    /* ── AI Suggestion Box ── */
+    .ai-suggestion {
+      display: none;
+      background: var(--ai-bg);
+      border: 1px solid var(--ai-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: #78350f;
+      line-height: 1.5;
+      animation: slideDown 0.25s ease;
+    }
+    .ai-suggestion.show { display: flex; gap: 10px; align-items: flex-start; }
+    .ai-suggestion .ai-icon {
+      font-size: 1rem;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .ai-loading {
+      display: none;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: 'DM Mono', monospace;
+    }
+    .ai-loading.show { display: flex; align-items: center; gap: 8px; }
+    .spinner-dots span {
+      display: inline-block;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: bounce 1.2s infinite;
+      margin: 0 2px;
+    }
+    .spinner-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .spinner-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    /* ── Validation Messages ── */
+    .field-error {
+      font-size: 0.75rem;
+      color: var(--accent);
+      margin-top: 4px;
+      display: none;
+      font-family: 'DM Mono', monospace;
+    }
+    .field-error.show { display: block; }
+
+    /* ── Submit Button ── */
+    .btn-submit {
+      background: var(--ink);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 32px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      font-family: 'Sora', sans-serif;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-submit:hover { background: #1f1f1f; transform: translateY(-1px); }
+    .btn-submit:active { transform: translateY(0); }
+    .btn-submit:disabled { background: #9ca3af; cursor: not-allowed; }
+    .btn-submit .btn-spinner { display: none; }
+    .btn-submit.loading .btn-spinner { display: inline-block; }
+    .btn-submit.loading .btn-text { opacity: 0.7; }
+
+    /* ── Field Row with Icon ── */
+    .input-with-status {
+      position: relative;
+    }
+    .field-status-icon {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.85rem;
+      display: none;
+    }
+    .field-status-icon.valid { color: var(--success); display: block; }
+    .field-status-icon.invalid { color: var(--accent); display: block; }
+
+    /* ── AI Assist Toggle ── */
+    .ai-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #f0f4ff;
+      border: 1px solid #c7d7ff;
+      border-radius: 10px;
+      margin-bottom: 24px;
+      font-size: 0.85rem;
+      color: var(--accent2);
+      font-weight: 500;
+    }
+    .form-check-input:checked { background-color: var(--accent2); border-color: var(--accent2); }
+
+    /* ── Success Toast ── */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--ink);
+      color: #fff;
+      padding: 14px 20px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      display: none;
+      z-index: 9999;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      animation: slideUp 0.3s ease;
+      max-width: 320px;
+    }
+    .toast-msg.show { display: flex; align-items: center; gap: 10px; }
+    .toast-msg.error { background: #dc2626; }
+
+    /* ── Sidebar ── */
+    .ai-sidebar {
+      position: sticky;
+      top: 80px;
+    }
+    .sidebar-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .sidebar-card h6 {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-family: 'DM Mono', monospace;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .tip-item {
+      display: flex;
+      gap: 10px;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+      color: #374151;
+      line-height: 1.4;
+    }
+    .tip-item i { color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+
+    .progress-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      padding: 8px 0;
+      border-bottom: 1px solid #f3f4f6;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    .progress-step.done { color: var(--success); }
+    .progress-step .step-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .progress-step.done .step-dot { background: var(--success); }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .ai-sidebar { position: static; margin-top: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container d-flex align-items-center gap-3">
+    <i class="bi bi-stars" style="font-size:1.3rem; color:var(--accent)"></i>
+    <h1>AI Form Assistant </h1>
+  </div>
+</header>
+
+<!-- Progress Bar -->
+<div class="progress-wrap">
+  <div class="progress-fill" id="progressBar" style="width:0%"></div>
+</div>
+
+<div class="container py-5">
+  <div class="row justify-content-center g-4">
+
+    <!-- ── Main Form ── -->
+    <div class="col-lg-7">
+
+      <!-- AI Toggle -->
+      <div class="ai-toggle">
+        <i class="bi bi-cpu-fill"></i>
+        <div class="flex-grow-1">
+          <strong>AI Suggestions Enabled</strong> — Claude will review each field as you type
+        </div>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="aiToggle" checked/>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <div class="p-4">
+          <form id="aiForm" novalidate>
+            {% csrf_token %}
+
+            <!-- Personal Information -->
+            <div class="form-section-title"><i class="bi bi-person"></i> Personal Information</div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12">
+                <label class="form-label" for="full_name">Full Name <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="text" class="form-control" id="full_name" name="full_name"
+                    placeholder="e.g. Priya Sharma" autocomplete="name"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="full_name_icon"></i>
+                </div>
+                <div class="field-error" id="full_name_error">Please enter your full name (first and last).</div>
+                <div class="ai-loading" id="full_name_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="full_name_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label" for="email">Email Address <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="email" class="form-control" id="email" name="email"
+                    placeholder="you@example.com" autocomplete="email"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="email_icon"></i>
+                </div>
+                <div class="field-error" id="email_error">Enter a valid email address.</div>
+                <div class="ai-loading" id="email_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="email_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label" for="phone">Phone Number <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="tel" class="form-control" id="phone" name="phone"
+                    placeholder="+91 99999 99999" autocomplete="tel"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="phone_icon"></i>
+                </div>
+                <div class="field-error" id="phone_error">Enter a valid phone number (min 10 digits).</div>
+                <div class="ai-loading" id="phone_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="phone_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label" for="date_of_birth">Date of Birth <span class="req">*</span></label>
+                <input type="date" class="form-control" id="date_of_birth" name="date_of_birth"
+                  max="" autocomplete="bday"/>
+                <div class="field-error" id="date_of_birth_error">Please enter a valid date of birth.</div>
+              </div>
+            </div>
+
+            <!-- Address -->
+            <div class="form-section-title"><i class="bi bi-geo-alt"></i> Address</div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12">
+                <label class="form-label" for="address">Street Address <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="text" class="form-control" id="address" name="address"
+                    placeholder="e.g. 12, Anna Nagar 2nd Street" autocomplete="street-address"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="address_icon"></i>
+                </div>
+                <div class="field-error" id="address_error">Please enter your street address.</div>
+                <div class="ai-loading" id="address_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="address_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label" for="city">City <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="text" class="form-control" id="city" name="city"
+                    placeholder="e.g. Chennai" autocomplete="address-level2"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="city_icon"></i>
+                </div>
+                <div class="field-error" id="city_error">Please enter your city.</div>
+                <div class="ai-loading" id="city_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="city_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Professional -->
+            <div class="form-section-title"><i class="bi bi-briefcase"></i> Professional</div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12">
+                <label class="form-label" for="occupation">Occupation <span class="req">*</span></label>
+                <div class="input-with-status">
+                  <input type="text" class="form-control" id="occupation" name="occupation"
+                    placeholder="e.g. Software Engineer"/>
+                  <i class="bi bi-check-circle-fill field-status-icon" id="occupation_icon"></i>
+                </div>
+                <div class="field-error" id="occupation_error">Please enter your occupation.</div>
+                <div class="ai-loading" id="occupation_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing...
+                </div>
+                <div class="ai-suggestion" id="occupation_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label" for="bio">Personal Bio <span class="req">*</span></label>
+                <textarea class="form-control" id="bio" name="bio" rows="4"
+                  placeholder="Tell us about yourself — your background, skills, and interests..."></textarea>
+                <div class="field-error" id="bio_error">Please write at least 20 characters.</div>
+                <div class="ai-loading" id="bio_loading">
+                  <span class="spinner-dots"><span></span><span></span><span></span></span>
+                  AI is reviewing your bio...
+                </div>
+                <div class="ai-suggestion" id="bio_suggestion">
+                  <span class="ai-icon">✨</span><span class="ai-text"></span>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                  <small class="text-muted" id="bioCharCount">0 / 500 characters</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Submit -->
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 pt-2">
+              <div>
+                <div class="text-muted" style="font-size:0.75rem;">
+                  <i class="bi bi-shield-check text-success"></i>
+                  Your data is processed securely and not shared.
+                </div>
+              </div>
+              <button type="submit" class="btn-submit" id="submitBtn">
+                <div class="spinner-border spinner-border-sm btn-spinner" role="status" style="width:16px;height:16px"></div>
+                <span class="btn-text">Submit Form</span>
+                <i class="bi bi-arrow-right"></i>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sidebar ── -->
+    <div class="col-lg-4">
+      <div class="ai-sidebar">
+
+        <!-- Completion Progress -->
+        <div class="sidebar-card mb-3">
+          <h6><i class="bi bi-check2-all me-1"></i> Field Completion</h6>
+          <div id="progressSteps">
+            <div class="progress-step" id="step_full_name"><div class="step-dot"></div> Full Name</div>
+            <div class="progress-step" id="step_email"><div class="step-dot"></div> Email</div>
+            <div class="progress-step" id="step_phone"><div class="step-dot"></div> Phone Number</div>
+            <div class="progress-step" id="step_date_of_birth"><div class="step-dot"></div> Date of Birth</div>
+            <div class="progress-step" id="step_address"><div class="step-dot"></div> Street Address</div>
+            <div class="progress-step" id="step_city"><div class="step-dot"></div> City</div>
+            <div class="progress-step" id="step_occupation"><div class="step-dot"></div> Occupation</div>
+            <div class="progress-step" id="step_bio"><div class="step-dot"></div> Bio</div>
+          </div>
+        </div>
+
+        <!-- AI Tips -->
+        <div class="sidebar-card mb-3">
+          <h6><i class="bi bi-lightbulb me-1"></i> Filling Tips</h6>
+          <div class="tip-item"><i class="bi bi-person-badge"></i> Use your legal name as it appears on your ID.</div>
+          <div class="tip-item"><i class="bi bi-envelope"></i> Double-check your email for typos — we'll send confirmations here.</div>
+          <div class="tip-item"><i class="bi bi-phone"></i> Include country code for international numbers (e.g. +91).</div>
+          <div class="tip-item"><i class="bi bi-geo-alt"></i> Full address helps us deliver correspondence accurately.</div>
+          <div class="tip-item"><i class="bi bi-file-text"></i> A detailed bio (3–5 sentences) helps us understand you better.</div>
+        </div>
+
+        <!-- AI Badge -->
+        <div class="sidebar-card" style="background:var(--ink);color:#fff;border-color:var(--ink)">
+          <h6 style="color:#9ca3af"><i class="bi bi-stars me-1"></i> About AI Assist</h6>
+          <p style="font-size:0.8rem;color:#d1d5db;line-height:1.6;margin:0">
+            Claude AI reviews each field as you move between them, catching typos, formatting issues, and suggesting improvements — like a smart co-pilot for your form.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="toast-msg" id="toastMsg">
+  <i class="bi bi-check-circle-fill" style="font-size:1.1rem"></i>
+  <span id="toastText">Success!</span>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- App Script -->
+{% load static %}
+<script src="{% static 'formapp/js/script.js' %}"></script>
+
+</body>
+</html>
